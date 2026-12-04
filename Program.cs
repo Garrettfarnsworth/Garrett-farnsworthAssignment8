@@ -1,27 +1,58 @@
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Threading.Tasks;
-using Microsoft.AspNetCore.Hosting;
-using Microsoft.Extensions.Configuration;
-using Microsoft.Extensions.Hosting;
-using Microsoft.Extensions.Logging;
-using OnlineBookStore;
+using Microsoft.EntityFrameworkCore;
+using OnlineBooks.Models;
+using OnlineBookStore.Models;
 
-namespace OnlineBooks
+var builder = WebApplication.CreateBuilder(args);
+
+builder.Services.AddControllersWithViews();
+
+// Connection string lives in appsettings.json (ConnectionStrings:BooksConnection)
+builder.Services.AddDbContext<OnlineBookStoreDbContext>(options =>
+    options.UseSqlite(builder.Configuration["ConnectionStrings:BooksConnection"]));
+
+builder.Services.AddScoped<IBookRespository, EFBookRespository>();
+builder.Services.AddRazorPages();
+
+// Session state backs the shopping cart
+builder.Services.AddDistributedMemoryCache();
+builder.Services.AddSession();
+builder.Services.AddScoped<Cart>(SessionClass.GetCart);
+builder.Services.AddHttpContextAccessor();
+
+var app = builder.Build();
+
+if (!app.Environment.IsDevelopment())
 {
-    public class Program
-    {
-        public static void Main(string[] args)
-        {
-            CreateHostBuilder(args).Build().Run();
-        }
-
-        public static IHostBuilder CreateHostBuilder(string[] args) =>
-            Host.CreateDefaultBuilder(args)
-                .ConfigureWebHostDefaults(webBuilder =>
-                {
-                    webBuilder.UseStartup<Startup>();
-                });
-    }
+    app.UseExceptionHandler("/Home/Error");
+    app.UseHsts();
 }
+
+app.UseHttpsRedirection();
+app.UseStaticFiles();
+app.UseSession();
+app.UseRouting();
+app.UseAuthorization();
+
+// Pagination + category routes drive the catalog pages
+app.MapControllerRoute("catpage",
+    "{category}/{pageNum:int}",
+    new { Controller = "Home", action = "Index" });
+
+app.MapControllerRoute("page",
+    "{pageNum:int}",
+    new { Controller = "Home", action = "Index", pageNum = 1 });
+
+app.MapControllerRoute("category",
+    "{category}",
+    new { Controller = "Home", action = "Index", pageNum = 1 });
+
+app.MapControllerRoute("pagination",
+    "P/{pageNum}",
+    new { Controller = "Home", action = "Index", pageNum = 1 });
+
+app.MapDefaultControllerRoute();
+app.MapRazorPages();
+
+SeedData.EnsurePopulated(app);
+
+app.Run();

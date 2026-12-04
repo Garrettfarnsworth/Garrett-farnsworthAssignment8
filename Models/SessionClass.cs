@@ -17,8 +17,8 @@ namespace OnlineBookStore.Models
         {
             ISession session = services.GetRequiredService<IHttpContextAccessor>()?
                 .HttpContext.Session;
-            Cart cart = session?.GetJson<Cart>("Cart")
-                ?? new Cart();
+            SessionClass cart = session?.GetJson<SessionClass>("Cart")
+                ?? new SessionClass();
             cart.Session = session;
             return cart;
         }
